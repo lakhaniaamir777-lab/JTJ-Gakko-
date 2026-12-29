@@ -1,0 +1,6 @@
+{
+  "name": "JTJ — Journey to Japan",
+  "description": "A private Japanese-inspired student community, personal language journal, and shared study library for MEXT applicants and future scholars.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

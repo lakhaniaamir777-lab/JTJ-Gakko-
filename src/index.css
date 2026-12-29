@@ -1,0 +1,220 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Noto Serif JP", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-washi: #F7F3EA;
+  --color-washi-deep: #EFE9DC;
+  --color-indigo: #24344D;
+  --color-indigo-soft: #E9EDF3;
+  --color-vermilion: #C83D35;
+  --color-vermilion-hover: #AA3029;
+  --color-vermilion-soft: #F9EBEA;
+  --color-sakura: #E9B9C2;
+  --color-sakura-soft: #FBF0F2;
+  --color-matcha: #7A8972;
+  --color-matcha-soft: #EEF1EC;
+  --color-ink: #292A28;
+  --color-ink-muted: #5C5B56;
+  --color-ink-subtle: #828078;
+  --color-hairline: #E2DACB;
+  --color-hairline-soft: #ECE5D8;
+  --color-paper: #FFFFFF;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-washi);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: rgba(200, 61, 53, 0.08);
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+    letter-spacing: -0.015em;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: var(--color-vermilion);
+    touch-action: manipulation;
+  }
+
+  /* Prevent Safari/iOS automatic zoom when tapping form controls */
+  @media (max-width: 639px) {
+    input, select, textarea {
+      font-size: 16px;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle handmade washi rice-paper texture */
+.washi-surface {
+  background-color: #F7F3EA;
+  background-image:
+    radial-gradient(rgba(41, 42, 40, 0.025) 1px, transparent 0),
+    radial-gradient(rgba(122, 137, 114, 0.025) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(247, 243, 234, 0) 180px);
+  background-size: 28px 28px, 44px 44px, 100% 100%;
+  background-position: 0 0, 14px 18px, 0 0;
+}
+
+/* Delicate traditional Seigaiha (blue ocean wave) pattern band */
+.seigaiha-subtle {
+  background-color: #FFFFFF;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cg fill='none' stroke='%2324344D' stroke-opacity='0.06' stroke-width='0.9'%3E%3Ccircle cx='32' cy='32' r='30'/%3E%3Ccircle cx='32' cy='32' r='22'/%3E%3Ccircle cx='32' cy='32' r='14'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3Ccircle cx='0' cy='32' r='30'/%3E%3Ccircle cx='0' cy='32' r='22'/%3E%3Ccircle cx='0' cy='32' r='14'/%3E%3Ccircle cx='0' cy='32' r='6'/%3E%3Ccircle cx='64' cy='32' r='30'/%3E%3Ccircle cx='64' cy='32' r='22'/%3E%3Ccircle cx='64' cy='32' r='14'/%3E%3Ccircle cx='64' cy='32' r='6'/%3E%3Ccircle cx='16' cy='16' r='30'/%3E%3Ccircle cx='16' cy='16' r='22'/%3E%3Ccircle cx='16' cy='16' r='14'/%3E%3Ccircle cx='16' cy='16' r='6'/%3E%3Ccircle cx='48' cy='16' r='30'/%3E%3Ccircle cx='48' cy='16' r='22'/%3E%3Ccircle cx='48' cy='16' r='14'/%3E%3Ccircle cx='48' cy='16' r='6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 32px;
+}
+
+.seigaiha-indigo {
+  background-color: #24344D;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='32' viewBox='0 0 64 32'%3E%3Cg fill='none' stroke='%23FFFFFF' stroke-opacity='0.075' stroke-width='0.9'%3E%3Ccircle cx='32' cy='32' r='30'/%3E%3Ccircle cx='32' cy='32' r='22'/%3E%3Ccircle cx='32' cy='32' r='14'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3Ccircle cx='0' cy='32' r='30'/%3E%3Ccircle cx='0' cy='32' r='22'/%3E%3Ccircle cx='0' cy='32' r='14'/%3E%3Ccircle cx='0' cy='32' r='6'/%3E%3Ccircle cx='64' cy='32' r='30'/%3E%3Ccircle cx='64' cy='32' r='22'/%3E%3Ccircle cx='64' cy='32' r='14'/%3E%3Ccircle cx='64' cy='32' r='6'/%3E%3Ccircle cx='16' cy='16' r='30'/%3E%3Ccircle cx='16' cy='16' r='22'/%3E%3Ccircle cx='16' cy='16' r='14'/%3E%3Ccircle cx='16' cy='16' r='6'/%3E%3Ccircle cx='48' cy='16' r='30'/%3E%3Ccircle cx='48' cy='16' r='22'/%3E%3Ccircle cx='48' cy='16' r='14'/%3E%3Ccircle cx='48' cy='16' r='6'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 32px;
+}
+
+/* Soft paper card shadow */
+.paper-card {
+  background-color: #FFFFFF;
+  border: 1px solid #E2DACB;
+  box-shadow: 0 1px 2px rgba(41, 42, 40, 0.03);
+}
+
+/* Editorial vertical writing for subtle Japanese cultural captions */
+.writing-vertical {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  letter-spacing: 0.22em;
+}
+
+/* Traditional Japanese manuscript cross-guide box for Kanji Studio */
+.kanji-grid-box {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, transparent calc(50% - 0.5px), rgba(200, 61, 53, 0.16) calc(50% - 0.5px), rgba(200, 61, 53, 0.16) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom, transparent calc(50% - 0.5px), rgba(200, 61, 53, 0.16) calc(50% - 0.5px), rgba(200, 61, 53, 0.16) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+}
+
+/* Clean furigana ruby annotations inside Sensei examples */
+ruby.jtj-ruby {
+  ruby-align: center;
+  ruby-position: over;
+}
+
+ruby.jtj-ruby rt {
+  font-family: var(--font-sans);
+  font-size: 0.56em;
+  font-weight: 500;
+  color: #7A8972;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  user-select: none;
+}
+
+/* Subtle horizontal washi paper ruling for Sensei studio landing */
+.washi-ruled {
+  background-color: #FAF7F2;
+  background-image: linear-gradient(to bottom, transparent 31px, rgba(226, 218, 203, 0.45) 32px);
+  background-size: 100% 32px;
+}
+
+/* Interactive 3D flashcard flip */
+.flashcard-scene {
+  perspective: 1000px;
+}
+
+.flashcard-inner {
+  position: relative;
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flashcard-inner.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flashcard-face {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.flashcard-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes jtjFadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: jtjFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes jtjIntroRise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.intro-rise {
+  animation: jtjIntroRise 680ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.progress-fill {
+  transition: width 650ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #CFC6B4;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #B3A892;
+}

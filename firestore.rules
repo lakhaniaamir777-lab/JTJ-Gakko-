@@ -1,0 +1,908 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4 Phase 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Global Hardened Primitives
+    // ------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val == '' || val.matches('^https?://.*$')
+      );
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'lakhaniaamir777@gmail.com';
+    }
+
+    function adminRoleDocExists() {
+      return exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function adminRoleValue() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin() || (isVerifiedUser() && adminRoleDocExists() && adminRoleValue() == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isBootstrapSuperAdmin() || (isVerifiedUser() && adminRoleDocExists() && adminRoleValue() in ['super_admin', 'admin']);
+    }
+
+    function isEventManager() {
+      return isAdmin() || (isVerifiedUser() && adminRoleDocExists() && adminRoleValue() == 'event_manager');
+    }
+
+    function isResourceManager() {
+      return isAdmin() || (isVerifiedUser() && adminRoleDocExists() && adminRoleValue() == 'resource_manager');
+    }
+
+    function isApprovedMember() {
+      return isBootstrapSuperAdmin() || (
+        isVerifiedUser()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.membershipStatus == 'approved'
+      );
+    }
+
+    function isValidJapaneseLevel(val) {
+      return val in ['Beginner', 'JLPT N5', 'JLPT N4', 'JLPT N3', 'JLPT N2', 'JLPT N1', 'Native'];
+    }
+
+    function isValidJlptTarget(val) {
+      return val in ['N5', 'N4', 'N3', 'N2', 'N1'];
+    }
+
+    function isValidMextTrack(val) {
+      return val in [
+        'Undergraduate (Gakubu)',
+        'Research Student (Kenkyusei)',
+        'Specialized Training (Senshu)',
+        'College of Technology (Kosen)',
+        'Japanese Studies',
+        'MEXT Scholar / Alumni'
+      ];
+    }
+
+    function isValidRole(val) {
+      return val in ['super_admin', 'admin', 'event_manager', 'resource_manager', 'member'];
+    }
+
+    function isValidStringList(arr, maxItems) {
+      return arr is list && arr.size() <= maxItems && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints (called on BOTH create & update)
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'name', 'email', 'profilePicture', 'role', 'membershipStatus',
+          'joinedAt', 'updatedAt', 'bio', 'japaneseLevel', 'jlptTarget',
+          'learningGoals', 'onboardingCompleted', 'mextTrack', 'targetYear',
+          'university', 'country', 'academicInterests', 'isScholar',
+          'scholarDesignation', 'invitedByCode'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'name', 'email', 'profilePicture', 'role', 'membershipStatus',
+          'joinedAt', 'updatedAt', 'bio', 'japaneseLevel', 'jlptTarget',
+          'learningGoals', 'onboardingCompleted', 'mextTrack', 'targetYear',
+          'university', 'country', 'academicInterests', 'isScholar',
+          'scholarDesignation', 'invitedByCode'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isBoundedString(data.name, 1, 100)
+        && isBoundedString(data.email, 3, 160)
+        && isOptionalUrl(data.profilePicture, 500)
+        && isValidRole(data.role)
+        && data.membershipStatus in ['approved', 'pending', 'suspended']
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp
+        && isBoundedString(data.bio, 0, 1000)
+        && isValidJapaneseLevel(data.japaneseLevel)
+        && isValidJlptTarget(data.jlptTarget)
+        && isBoundedString(data.learningGoals, 0, 500)
+        && data.onboardingCompleted is bool
+        && isValidMextTrack(data.mextTrack)
+        && isBoundedString(data.targetYear, 0, 10)
+        && isBoundedString(data.university, 0, 140)
+        && isBoundedString(data.country, 0, 100)
+        && isValidStringList(data.academicInterests, 8)
+        && data.isScholar is bool
+        && isBoundedString(data.scholarDesignation, 0, 120)
+        && isBoundedString(data.invitedByCode, 0, 40);
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'role', 'assignedAt', 'assignedBy'])
+        && data.keys().hasOnly(['uid', 'role', 'assignedAt', 'assignedBy'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.role in ['super_admin', 'admin', 'event_manager', 'resource_manager']
+        && data.assignedAt is timestamp
+        && isValidId(data.assignedBy);
+    }
+
+    function isValidDirectoryCard(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'visibility', 'name', 'profilePicture', 'role', 'isScholar',
+          'scholarDesignation', 'mextTrack', 'japaneseLevel', 'jlptTarget',
+          'university', 'country', 'bio', 'academicInterests', 'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'visibility', 'name', 'profilePicture', 'role', 'isScholar',
+          'scholarDesignation', 'mextTrack', 'japaneseLevel', 'jlptTarget',
+          'university', 'country', 'bio', 'academicInterests', 'joinedAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.visibility == 'members'
+        && isBoundedString(data.name, 1, 100)
+        && isOptionalUrl(data.profilePicture, 500)
+        && isValidRole(data.role)
+        && data.isScholar is bool
+        && isBoundedString(data.scholarDesignation, 0, 120)
+        && isValidMextTrack(data.mextTrack)
+        && isValidJapaneseLevel(data.japaneseLevel)
+        && isValidJlptTarget(data.jlptTarget)
+        && isBoundedString(data.university, 0, 140)
+        && isBoundedString(data.country, 0, 100)
+        && isBoundedString(data.bio, 0, 1000)
+        && isValidStringList(data.academicInterests, 8)
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJapaneseProgress(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'hiraganaProgress', 'katakanaProgress', 'kanjiProgress',
+          'vocabularyProgress', 'grammarProgress', 'listeningProgress',
+          'readingProgress', 'currentJLPTLevel', 'targetJLPTLevel',
+          'dailyGoalMinutes', 'startDate', 'studyStreak', 'totalStudyDays',
+          'totalStudyMinutes', 'lastStudyDate', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'hiraganaProgress', 'katakanaProgress', 'kanjiProgress',
+          'vocabularyProgress', 'grammarProgress', 'listeningProgress',
+          'readingProgress', 'currentJLPTLevel', 'targetJLPTLevel',
+          'dailyGoalMinutes', 'startDate', 'studyStreak', 'totalStudyDays',
+          'totalStudyMinutes', 'lastStudyDate', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.hiraganaProgress is map
+        && data.hiraganaProgress.keys().hasAll(['learned', 'total'])
+        && data.hiraganaProgress.keys().hasOnly(['learned', 'total'])
+        && data.hiraganaProgress.total == 46
+        && data.hiraganaProgress.learned is number
+        && data.hiraganaProgress.learned >= 0 && data.hiraganaProgress.learned <= 46
+        && data.katakanaProgress is map
+        && data.katakanaProgress.keys().hasAll(['learned', 'total'])
+        && data.katakanaProgress.keys().hasOnly(['learned', 'total'])
+        && data.katakanaProgress.total == 46
+        && data.katakanaProgress.learned is number
+        && data.katakanaProgress.learned >= 0 && data.katakanaProgress.learned <= 46
+        && data.kanjiProgress is map
+        && data.kanjiProgress.keys().hasAll(['learned', 'goal'])
+        && data.kanjiProgress.keys().hasOnly(['learned', 'goal'])
+        && data.kanjiProgress.learned is number && data.kanjiProgress.learned >= 0 && data.kanjiProgress.learned <= 10000
+        && data.kanjiProgress.goal is number && data.kanjiProgress.goal >= 1 && data.kanjiProgress.goal <= 10000
+        && data.vocabularyProgress is map
+        && data.vocabularyProgress.keys().hasAll(['learned', 'dailyGoal', 'target'])
+        && data.vocabularyProgress.keys().hasOnly(['learned', 'dailyGoal', 'target'])
+        && data.vocabularyProgress.learned is number && data.vocabularyProgress.learned >= 0 && data.vocabularyProgress.learned <= 100000
+        && data.vocabularyProgress.dailyGoal is number && data.vocabularyProgress.dailyGoal >= 1 && data.vocabularyProgress.dailyGoal <= 500
+        && data.vocabularyProgress.target is number && data.vocabularyProgress.target >= 1 && data.vocabularyProgress.target <= 100000
+        && data.grammarProgress is map
+        && data.grammarProgress.keys().hasAll(['completed', 'total', 'currentLesson'])
+        && data.grammarProgress.keys().hasOnly(['completed', 'total', 'currentLesson'])
+        && data.grammarProgress.completed is number && data.grammarProgress.completed >= 0 && data.grammarProgress.completed <= 1000
+        && data.grammarProgress.total is number && data.grammarProgress.total >= 1 && data.grammarProgress.total <= 1000
+        && isBoundedString(data.grammarProgress.currentLesson, 0, 140)
+        && data.listeningProgress is map
+        && data.listeningProgress.keys().hasAll(['sessionsCompleted', 'goal'])
+        && data.listeningProgress.keys().hasOnly(['sessionsCompleted', 'goal'])
+        && data.listeningProgress.sessionsCompleted is number && data.listeningProgress.sessionsCompleted >= 0 && data.listeningProgress.sessionsCompleted <= 10000
+        && data.listeningProgress.goal is number && data.listeningProgress.goal >= 1 && data.listeningProgress.goal <= 10000
+        && data.readingProgress is map
+        && data.readingProgress.keys().hasAll(['sessionsCompleted', 'goal'])
+        && data.readingProgress.keys().hasOnly(['sessionsCompleted', 'goal'])
+        && data.readingProgress.sessionsCompleted is number && data.readingProgress.sessionsCompleted >= 0 && data.readingProgress.sessionsCompleted <= 10000
+        && data.readingProgress.goal is number && data.readingProgress.goal >= 1 && data.readingProgress.goal <= 10000
+        && isValidJapaneseLevel(data.currentJLPTLevel)
+        && isValidJlptTarget(data.targetJLPTLevel)
+        && data.dailyGoalMinutes is number && data.dailyGoalMinutes >= 5 && data.dailyGoalMinutes <= 600
+        && isBoundedString(data.startDate, 0, 20)
+        && data.studyStreak is number && data.studyStreak >= 0 && data.studyStreak <= 10000
+        && data.totalStudyDays is number && data.totalStudyDays >= 0 && data.totalStudyDays <= 10000
+        && data.totalStudyMinutes is number && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000
+        && isBoundedString(data.lastStudyDate, 0, 20)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudyLog(data, userId) {
+      return data.keys().hasAll(['uid', 'date', 'duration', 'topic', 'completedActivity', 'personalNotes', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'date', 'duration', 'topic', 'completedActivity', 'personalNotes', 'createdAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.duration is number && data.duration >= 1 && data.duration <= 600
+        && data.topic in ['Hiragana', 'Katakana', 'Kanji', 'Vocabulary', 'Grammar', 'Listening', 'Reading', 'Speaking', 'Mock Exam']
+        && isBoundedString(data.completedActivity, 1, 200)
+        && isBoundedString(data.personalNotes, 0, 1000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPersonalAchievement(data, userId) {
+      return data.keys().hasAll(['uid', 'title', 'date', 'note', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'title', 'date', 'note', 'createdAt'])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && isBoundedString(data.title, 1, 140)
+        && isBoundedString(data.date, 0, 20)
+        && isBoundedString(data.note, 0, 500)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSenseiMessageList(arr) {
+      return arr is list
+        && arr.size() <= 40
+        && (
+          arr.size() == 0
+          || (
+            arr[0] is map
+            && arr[0].keys().hasAll(['id', 'role', 'text', 'metaJson', 'createdAt'])
+            && arr[0].keys().hasOnly(['id', 'role', 'text', 'metaJson', 'createdAt'])
+            && arr[0].role in ['user', 'assistant']
+            && isBoundedString(arr[0].id, 1, 80)
+            && isBoundedString(arr[0].text, 0, 4000)
+            && isBoundedString(arr[0].metaJson, 0, 8000)
+            && isBoundedString(arr[0].createdAt, 0, 40)
+          )
+        );
+    }
+
+    function isValidSenseiSession(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'mode', 'title', 'topicStudied', 'jlptLevel', 'targetJLPTLevel',
+          'jlptCategory', 'includeRomaji', 'includeEnglish', 'messages',
+          'exercisesAttempted', 'correctAnswers', 'newVocabulary', 'grammarTopics',
+          'durationMinutes', 'loggedToStudyLog', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'mode', 'title', 'topicStudied', 'jlptLevel', 'targetJLPTLevel',
+          'jlptCategory', 'includeRomaji', 'includeEnglish', 'messages',
+          'exercisesAttempted', 'correctAnswers', 'newVocabulary', 'grammarTopics',
+          'durationMinutes', 'loggedToStudyLog', 'createdAt', 'updatedAt'
+        ])
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.mode in ['conversation', 'grammar', 'vocabulary', 'kanji', 'jlpt']
+        && isBoundedString(data.title, 1, 120)
+        && isBoundedString(data.topicStudied, 0, 140)
+        && isValidJapaneseLevel(data.jlptLevel)
+        && isValidJlptTarget(data.targetJLPTLevel)
+        && isBoundedString(data.jlptCategory, 0, 40)
+        && data.includeRomaji is bool
+        && data.includeEnglish is bool
+        && isValidSenseiMessageList(data.messages)
+        && data.exercisesAttempted is number && data.exercisesAttempted >= 0 && data.exercisesAttempted <= 500
+        && data.correctAnswers is number && data.correctAnswers >= 0 && data.correctAnswers <= 500
+        && data.correctAnswers <= data.exercisesAttempted
+        && isValidStringList(data.newVocabulary, 30)
+        && isValidStringList(data.grammarTopics, 20)
+        && data.durationMinutes is number && data.durationMinutes >= 0 && data.durationMinutes <= 600
+        && data.loggedToStudyLog is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInvitation(data) {
+      return data.keys().hasAll(['code', 'note', 'maxUses', 'usedCount', 'isActive', 'createdById', 'createdByName', 'createdAt', 'expiresAt'])
+        && data.keys().hasOnly(['code', 'note', 'maxUses', 'usedCount', 'isActive', 'createdById', 'createdByName', 'createdAt', 'expiresAt'])
+        && isBoundedString(data.code, 4, 40)
+        && isBoundedString(data.note, 0, 200)
+        && data.maxUses is number && data.maxUses >= 1 && data.maxUses <= 500
+        && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 500
+        && data.isActive is bool
+        && isValidId(data.createdById)
+        && isBoundedString(data.createdByName, 1, 100)
+        && data.createdAt is timestamp
+        && isBoundedString(data.expiresAt, 0, 40);
+    }
+
+    function isValidResource(data) {
+      return data.keys().hasAll([
+          'visibility', 'title', 'description', 'category', 'kind', 'externalUrl',
+          'fileName', 'fileSize', 'mimeType', 'fileKey', 'sampleContent',
+          'authorId', 'authorName', 'downloads', 'uploadedAt'
+        ])
+        && data.keys().hasOnly([
+          'visibility', 'title', 'description', 'category', 'kind', 'externalUrl',
+          'fileName', 'fileSize', 'mimeType', 'fileKey', 'sampleContent',
+          'authorId', 'authorName', 'downloads', 'uploadedAt'
+        ])
+        && data.visibility == 'members'
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.description, 1, 1500)
+        && data.category in [
+          'MEXT Preparation', 'Mathematics', 'Physics', 'Chemistry',
+          'Japanese Language', 'Previous Year Questions', 'Documentation',
+          'General Japan Resources'
+        ]
+        && data.kind in ['document', 'link']
+        && isOptionalUrl(data.externalUrl, 600)
+        && isBoundedString(data.fileName, 0, 200)
+        && data.fileSize is number && data.fileSize >= 0 && data.fileSize <= 500000000
+        && isBoundedString(data.mimeType, 0, 120)
+        && isBoundedString(data.fileKey, 0, 128)
+        && isBoundedString(data.sampleContent, 0, 5000)
+        && isValidId(data.authorId)
+        && isBoundedString(data.authorName, 1, 100)
+        && data.downloads is number && data.downloads >= 0
+        && data.uploadedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+          'visibility', 'title', 'jpLabel', 'summary', 'description', 'bannerUrl',
+          'dateTime', 'durationMinutes', 'meetLink', 'capacity', 'registrationCount',
+          'category', 'hostName', 'recordingUrl', 'createdById', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'visibility', 'title', 'jpLabel', 'summary', 'description', 'bannerUrl',
+          'dateTime', 'durationMinutes', 'meetLink', 'capacity', 'registrationCount',
+          'category', 'hostName', 'recordingUrl', 'createdById', 'createdAt'
+        ])
+        && data.visibility == 'members'
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.jpLabel, 0, 80)
+        && isBoundedString(data.summary, 1, 400)
+        && isBoundedString(data.description, 0, 2500)
+        && isBoundedString(data.bannerUrl, 0, 500)
+        && isBoundedString(data.dateTime, 1, 40)
+        && data.durationMinutes is number && data.durationMinutes >= 5 && data.durationMinutes <= 1440
+        && isOptionalUrl(data.meetLink, 500)
+        && data.capacity is number && data.capacity >= 1 && data.capacity <= 1000
+        && data.registrationCount is number && data.registrationCount >= 0 && data.registrationCount <= 1000
+        && data.category in [
+          'JTJ Meet', 'Japan Quiz Night', 'Shiritori', 'Nihon no Giron',
+          'Competition', 'MEXT Guidance', 'Scholar Interaction'
+        ]
+        && isBoundedString(data.hostName, 1, 120)
+        && isOptionalUrl(data.recordingUrl, 500)
+        && isValidId(data.createdById)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidRegistration(data, eventId, userId) {
+      return data.keys().hasAll(['eventId', 'userId', 'userName', 'registeredAt', 'attended'])
+        && data.keys().hasOnly(['eventId', 'userId', 'userName', 'registeredAt', 'attended'])
+        && data.eventId == eventId
+        && data.userId == userId
+        && isValidId(data.eventId)
+        && isValidId(data.userId)
+        && isBoundedString(data.userName, 1, 100)
+        && data.registeredAt is timestamp
+        && data.attended is bool;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['visibility', 'title', 'body', 'category', 'isPriority', 'authorId', 'authorName', 'authorRole', 'publishedAt'])
+        && data.keys().hasOnly(['visibility', 'title', 'body', 'category', 'isPriority', 'authorId', 'authorName', 'authorRole', 'publishedAt'])
+        && data.visibility == 'members'
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.body, 1, 4000)
+        && data.category in ['Official', 'Academic', 'Events', 'Scholarships', 'Community']
+        && data.isPriority is bool
+        && isValidId(data.authorId)
+        && isBoundedString(data.authorName, 1, 100)
+        && isValidRole(data.authorRole)
+        && data.publishedAt is timestamp;
+    }
+
+    function isValidAchievement(data) {
+      return data.keys().hasAll(['visibility', 'title', 'recipientName', 'recipientUid', 'type', 'year', 'institution', 'description', 'featured', 'recordedAt'])
+        && data.keys().hasOnly(['visibility', 'title', 'recipientName', 'recipientUid', 'type', 'year', 'institution', 'description', 'featured', 'recordedAt'])
+        && data.visibility == 'members'
+        && isBoundedString(data.title, 1, 180)
+        && isBoundedString(data.recipientName, 1, 120)
+        && isBoundedString(data.recipientUid, 0, 128)
+        && data.type in ['MEXT Selection', 'Competition Winner', 'Certificate', 'Community Contribution', 'JTJ Milestone']
+        && isBoundedString(data.year, 0, 10)
+        && isBoundedString(data.institution, 0, 140)
+        && isBoundedString(data.description, 0, 1000)
+        && data.featured is bool
+        && data.recordedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // 1. Private User Account Profile (PII isolated to owner & admins)
+    // ------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().email == request.auth.token.email
+        && incoming().joinedAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrapSuperAdmin() && incoming().role == 'super_admin' && incoming().membershipStatus == 'approved')
+          || (
+            incoming().role == 'member'
+            && incoming().membershipStatus == 'pending'
+            && incoming().isScholar == false
+            && incoming().scholarDesignation == ''
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().updatedAt == request.time
+        && (
+          // Tier 1: Owner updates only personal/onboarding profile fields
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'profilePicture', 'bio', 'japaneseLevel', 'jlptTarget',
+              'learningGoals', 'onboardingCompleted', 'mextTrack', 'targetYear',
+              'university', 'country', 'academicInterests', 'invitedByCode', 'tourCompleted', 'updatedAt'
+            ])
+            && (
+              incoming().invitedByCode == existing().invitedByCode
+              || existing().membershipStatus == 'pending'
+            )
+          )
+          // Tier 2: Admin manages membership status, scholar recognition, and non-elevated roles
+          || (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'membershipStatus', 'isScholar', 'scholarDesignation', 'role', 'updatedAt'
+            ])
+            && (
+              isSuperAdmin()
+              || (
+                existing().role != 'super_admin'
+                && existing().role != 'admin'
+                && incoming().role in ['member', 'event_manager', 'resource_manager']
+              )
+            )
+          )
+        );
+
+      allow delete: if false;
+
+      // ----------------------------------------------------------------
+      // 1a. Strictly Owner-Only Japanese Progress Tracker
+      // ----------------------------------------------------------------
+      match /japaneseProgress/{docId} {
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidJapaneseProgress(incoming(), userId)
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidJapaneseProgress(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'hiraganaProgress', 'katakanaProgress', 'kanjiProgress',
+            'vocabularyProgress', 'grammarProgress', 'listeningProgress',
+            'readingProgress', 'currentJLPTLevel', 'targetJLPTLevel',
+            'dailyGoalMinutes', 'startDate', 'studyStreak', 'totalStudyDays',
+            'totalStudyMinutes', 'lastStudyDate', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // ----------------------------------------------------------------
+      // 1b. Strictly Owner-Only Study Session Logs
+      // ----------------------------------------------------------------
+      match /studyLogs/{logId} {
+        allow get: if isValidId(userId) && isValidId(logId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidStudyLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidStudyLog(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'date', 'duration', 'topic', 'completedActivity', 'personalNotes'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(logId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && existing().uid == request.auth.uid;
+      }
+
+      // ----------------------------------------------------------------
+      // 1c. Strictly Owner-Only Personal Achievements
+      // ----------------------------------------------------------------
+      match /personalAchievements/{achievementId} {
+        allow get: if isValidId(userId) && isValidId(achievementId) && isOwner(userId);
+        allow list: if isOwner(userId) && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(achievementId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPersonalAchievement(incoming(), userId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(achievementId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPersonalAchievement(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'date', 'note']);
+        allow delete: if isValidId(userId)
+          && isValidId(achievementId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && existing().uid == request.auth.uid;
+      }
+
+      // ----------------------------------------------------------------
+      // 1d. Strictly Owner-Only Private JTJ Sensei Sessions
+      // ----------------------------------------------------------------
+      match /senseiSessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId) && isApprovedMember();
+        allow list: if isOwner(userId) && isApprovedMember() && existing().uid == request.auth.uid;
+        allow create: if isValidId(userId)
+          && isValidId(sessionId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isApprovedMember()
+          && isValidSenseiSession(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isValidId(userId)
+          && isValidId(sessionId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isApprovedMember()
+          && isValidSenseiSession(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'mode', 'title', 'topicStudied', 'jlptLevel', 'targetJLPTLevel',
+            'jlptCategory', 'includeRomaji', 'includeEnglish', 'messages',
+            'exercisesAttempted', 'correctAnswers', 'newVocabulary', 'grammarTopics',
+            'durationMinutes', 'loggedToStudyLog', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(sessionId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isApprovedMember()
+          && existing().uid == request.auth.uid;
+      }
+
+      // ----------------------------------------------------------------
+      // 1e. Strictly Owner-Only Focus Settings
+      // ----------------------------------------------------------------
+      match /focusSettings/{docId} {
+        allow get, list, create, update: if isValidId(userId) && docId == 'main' && isOwner(userId) && isApprovedMember();
+        allow delete: if false;
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 2. Trusted Admin Role Registry
+    // ------------------------------------------------------------------
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().assignedAt == request.time
+        && incoming().assignedBy == request.auth.uid
+        && (
+          isSuperAdmin()
+          || (isAdmin() && incoming().role in ['event_manager', 'resource_manager'])
+        );
+      allow update: if isValidId(userId)
+        && isValidAdminRecord(incoming(), userId)
+        && incoming().assignedAt == request.time
+        && incoming().assignedBy == request.auth.uid
+        && (
+          isSuperAdmin()
+          || (
+            isAdmin()
+            && existing().role in ['event_manager', 'resource_manager']
+            && incoming().role in ['event_manager', 'resource_manager']
+          )
+        );
+      allow delete: if isValidId(userId)
+        && isSuperAdmin()
+        && userId != request.auth.uid;
+    }
+
+    // ------------------------------------------------------------------
+    // 3. Non-PII Community Directory (Approved Members Only)
+    // ------------------------------------------------------------------
+    match /directory/{userId} {
+      allow get: if isValidId(userId) && isApprovedMember();
+      allow list: if isApprovedMember() && existing().visibility == 'members';
+      allow create: if isValidId(userId)
+        && isValidDirectoryCard(incoming(), userId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && isApprovedMember()
+            && incoming().joinedAt == get(/databases/$(database)/documents/users/$(userId)).data.joinedAt
+            && incoming().role == get(/databases/$(database)/documents/users/$(userId)).data.role
+            && incoming().isScholar == get(/databases/$(database)/documents/users/$(userId)).data.isScholar
+            && incoming().scholarDesignation == get(/databases/$(database)/documents/users/$(userId)).data.scholarDesignation
+          )
+        );
+      allow update: if isValidId(userId)
+        && isValidDirectoryCard(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().joinedAt == existing().joinedAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            isOwner(userId)
+            && isApprovedMember()
+            && incoming().role == existing().role
+            && incoming().isScholar == existing().isScholar
+            && incoming().scholarDesignation == existing().scholarDesignation
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'profilePicture', 'mextTrack', 'japaneseLevel',
+              'jlptTarget', 'university', 'country', 'bio', 'academicInterests', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 4. Invitations (Admins Only)
+    // ------------------------------------------------------------------
+    match /invitations/{inviteId} {
+      allow get: if isValidId(inviteId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(inviteId)
+        && isAdmin()
+        && isValidInvitation(incoming())
+        && incoming().createdById == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(inviteId)
+        && isAdmin()
+        && isValidInvitation(incoming())
+        && incoming().createdById == existing().createdById
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['isActive', 'usedCount', 'note', 'maxUses', 'expiresAt']);
+      allow delete: if isValidId(inviteId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 5. Shared Study Resources (Approved Members Read, Managers Write)
+    // ------------------------------------------------------------------
+    match /resources/{resourceId} {
+      allow get: if isValidId(resourceId) && isApprovedMember();
+      allow list: if isApprovedMember() && existing().visibility == 'members';
+      allow create: if isValidId(resourceId)
+        && isResourceManager()
+        && isValidResource(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().downloads == 0
+        && incoming().uploadedAt == request.time;
+      allow update: if isValidId(resourceId)
+        && isValidResource(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().uploadedAt == existing().uploadedAt
+        && (
+          (isResourceManager() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'category', 'externalUrl', 'downloads'
+          ]))
+          || (
+            isApprovedMember()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['downloads'])
+            && incoming().downloads == existing().downloads + 1
+          )
+        );
+      allow delete: if isValidId(resourceId) && isResourceManager();
+    }
+
+    // ------------------------------------------------------------------
+    // 6. Shared Events + Registrations Subcollection
+    // ------------------------------------------------------------------
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isApprovedMember();
+      allow list: if isApprovedMember() && existing().visibility == 'members';
+      allow create: if isValidId(eventId)
+        && isEventManager()
+        && isValidEvent(incoming())
+        && incoming().createdById == request.auth.uid
+        && incoming().registrationCount == 0
+        && incoming().createdAt == request.time;
+      allow update: if isValidId(eventId)
+        && isValidEvent(incoming())
+        && incoming().createdById == existing().createdById
+        && incoming().createdAt == existing().createdAt
+        && (
+          (isEventManager() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'jpLabel', 'summary', 'description', 'bannerUrl', 'dateTime',
+            'durationMinutes', 'meetLink', 'capacity', 'category', 'hostName',
+            'recordingUrl', 'registrationCount'
+          ]))
+          // Pillar 7 Atomicity Guarantee: registrationCount moves strictly with owner registration doc
+          || (
+            isApprovedMember()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['registrationCount'])
+            && incoming().registrationCount == existing().registrationCount + 1
+            && incoming().registrationCount <= existing().capacity
+            && !exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          )
+          || (
+            isApprovedMember()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['registrationCount'])
+            && incoming().registrationCount == existing().registrationCount - 1
+            && incoming().registrationCount >= 0
+            && exists(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/events/$(eventId)/registrations/$(request.auth.uid))
+          )
+        );
+      allow delete: if isValidId(eventId) && isEventManager();
+
+      match /registrations/{userId} {
+        allow get: if isValidId(eventId) && isValidId(userId) && (isOwner(userId) || isEventManager());
+        allow list: if isEventManager() || (isApprovedMember() && existing().userId == request.auth.uid);
+        allow create: if isValidId(eventId)
+          && isValidId(userId)
+          && isApprovedMember()
+          && isOwner(userId)
+          && isValidRegistration(incoming(), eventId, userId)
+          && incoming().attended == false
+          && incoming().registeredAt == request.time
+          && exists(/databases/$(database)/documents/events/$(eventId))
+          && getAfter(/databases/$(database)/documents/events/$(eventId)).data.registrationCount
+            == get(/databases/$(database)/documents/events/$(eventId)).data.registrationCount + 1;
+        allow update: if isValidId(eventId)
+          && isValidId(userId)
+          && isEventManager()
+          && isValidRegistration(incoming(), eventId, userId)
+          && incoming().eventId == existing().eventId
+          && incoming().userId == existing().userId
+          && incoming().registeredAt == existing().registeredAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['attended']);
+        allow delete: if isValidId(eventId)
+          && isValidId(userId)
+          && isApprovedMember()
+          && (
+            (
+              isOwner(userId)
+              && getAfter(/databases/$(database)/documents/events/$(eventId)).data.registrationCount
+                == get(/databases/$(database)/documents/events/$(eventId)).data.registrationCount - 1
+            )
+            || isEventManager()
+          );
+      }
+    }
+
+    // ------------------------------------------------------------------
+    // 7. Official Announcements (Approved Members Read, Admins Write)
+    // ------------------------------------------------------------------
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && isApprovedMember();
+      allow list: if isApprovedMember() && existing().visibility == 'members';
+      allow create: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().publishedAt == request.time;
+      allow update: if isValidId(announcementId)
+        && isAdmin()
+        && isValidAnnouncement(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().publishedAt == existing().publishedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'isPriority']);
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 8. Official Community Achievements (Approved Members Read, Admins Write)
+    // ------------------------------------------------------------------
+    match /achievements/{achievementId} {
+      allow get: if isValidId(achievementId) && isApprovedMember();
+      allow list: if isApprovedMember() && existing().visibility == 'members';
+      allow create: if isValidId(achievementId)
+        && isAdmin()
+        && isValidAchievement(incoming())
+        && incoming().recordedAt == request.time;
+      allow update: if isValidId(achievementId)
+        && isAdmin()
+        && isValidAchievement(incoming())
+        && incoming().recordedAt == existing().recordedAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'recipientName', 'recipientUid', 'type', 'year',
+          'institution', 'description', 'featured'
+        ]);
+      allow delete: if isValidId(achievementId) && isAdmin();
+    }
+
+    // ------------------------------------------------------------------
+    // 9. Textbook Knowledge Base & Chunks (Approved Members Read, Managers Write)
+    // ------------------------------------------------------------------
+    match /textbooks/{docId} {
+      allow get, list: if isApprovedMember();
+      allow create, update, delete: if isResourceManager();
+    }
+
+    match /textbookChunks/{chunkId} {
+      allow get, list: if isApprovedMember();
+      allow create, update, delete: if isResourceManager();
+    }
+  }
+}
+

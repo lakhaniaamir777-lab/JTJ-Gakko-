@@ -1,0 +1,466 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated JTJ member account document keyed by Firebase Auth UID (contains PII email).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "profilePicture": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "event_manager", "resource_manager", "member"] },
+        "membershipStatus": { "type": "string", "enum": ["approved", "pending", "suspended"] },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "japaneseLevel": { "type": "string", "enum": ["Beginner", "JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1", "Native"] },
+        "jlptTarget": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1"] },
+        "learningGoals": { "type": "string", "maxLength": 500 },
+        "onboardingCompleted": { "type": "boolean" },
+        "mextTrack": {
+          "type": "string",
+          "enum": [
+            "Undergraduate (Gakubu)",
+            "Research Student (Kenkyusei)",
+            "Specialized Training (Senshu)",
+            "College of Technology (Kosen)",
+            "Japanese Studies",
+            "MEXT Scholar / Alumni"
+          ]
+        },
+        "targetYear": { "type": "string", "maxLength": 10 },
+        "university": { "type": "string", "maxLength": 140 },
+        "country": { "type": "string", "maxLength": 100 },
+        "academicInterests": { "type": "array", "description": "Up to 8 short academic interest tags." },
+        "isScholar": { "type": "boolean" },
+        "scholarDesignation": { "type": "string", "maxLength": 120 },
+        "invitedByCode": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "profilePicture",
+        "role",
+        "membershipStatus",
+        "joinedAt",
+        "updatedAt",
+        "bio",
+        "japaneseLevel",
+        "jlptTarget",
+        "learningGoals",
+        "onboardingCompleted",
+        "mextTrack",
+        "targetYear",
+        "university",
+        "country",
+        "academicInterests",
+        "isScholar",
+        "scholarDesignation",
+        "invitedByCode"
+      ]
+    },
+    "AdminRoleRecord": {
+      "title": "AdminRoleRecord",
+      "description": "Trusted server-side RBAC role grant keyed by Firebase Auth UID. Managed strictly by Super Admins.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "event_manager", "resource_manager"] },
+        "assignedAt": { "type": "string", "format": "date-time" },
+        "assignedBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" }
+      },
+      "required": ["uid", "role", "assignedAt", "assignedBy"]
+    },
+    "DirectoryCard": {
+      "title": "DirectoryCard",
+      "description": "Non-PII community member card visible strictly to approved JTJ members (no email address).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["members"] },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "profilePicture": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "event_manager", "resource_manager", "member"] },
+        "isScholar": { "type": "boolean" },
+        "scholarDesignation": { "type": "string", "maxLength": 120 },
+        "mextTrack": {
+          "type": "string",
+          "enum": [
+            "Undergraduate (Gakubu)",
+            "Research Student (Kenkyusei)",
+            "Specialized Training (Senshu)",
+            "College of Technology (Kosen)",
+            "Japanese Studies",
+            "MEXT Scholar / Alumni"
+          ]
+        },
+        "japaneseLevel": { "type": "string", "enum": ["Beginner", "JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1", "Native"] },
+        "jlptTarget": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1"] },
+        "university": { "type": "string", "maxLength": 140 },
+        "country": { "type": "string", "maxLength": 100 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "academicInterests": { "type": "array" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "visibility",
+        "name",
+        "profilePicture",
+        "role",
+        "isScholar",
+        "scholarDesignation",
+        "mextTrack",
+        "japaneseLevel",
+        "jlptTarget",
+        "university",
+        "country",
+        "bio",
+        "academicInterests",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "JapaneseProgress": {
+      "title": "JapaneseProgress",
+      "description": "Strictly owner-only Japanese learning tracker stored at users/{uid}/japaneseProgress/main.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hiraganaProgress": { "type": "object" },
+        "katakanaProgress": { "type": "object" },
+        "kanjiProgress": { "type": "object" },
+        "vocabularyProgress": { "type": "object" },
+        "grammarProgress": { "type": "object" },
+        "listeningProgress": { "type": "object" },
+        "readingProgress": { "type": "object" },
+        "currentJLPTLevel": { "type": "string", "enum": ["Beginner", "JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1", "Native"] },
+        "targetJLPTLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1"] },
+        "dailyGoalMinutes": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "studyStreak": { "type": "number" },
+        "totalStudyDays": { "type": "number" },
+        "totalStudyMinutes": { "type": "number" },
+        "lastStudyDate": { "type": "string", "maxLength": 20 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "hiraganaProgress",
+        "katakanaProgress",
+        "kanjiProgress",
+        "vocabularyProgress",
+        "grammarProgress",
+        "listeningProgress",
+        "readingProgress",
+        "currentJLPTLevel",
+        "targetJLPTLevel",
+        "dailyGoalMinutes",
+        "startDate",
+        "studyStreak",
+        "totalStudyDays",
+        "totalStudyMinutes",
+        "lastStudyDate",
+        "updatedAt"
+      ]
+    },
+    "StudyLog": {
+      "title": "StudyLog",
+      "description": "Strictly owner-only study session log stored at users/{uid}/studyLogs/{logId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "date": { "type": "string", "maxLength": 20, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "duration": { "type": "number" },
+        "topic": { "type": "string", "enum": ["Hiragana", "Katakana", "Kanji", "Vocabulary", "Grammar", "Listening", "Reading", "Speaking", "Mock Exam"] },
+        "completedActivity": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "personalNotes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "date", "duration", "topic", "completedActivity", "personalNotes", "createdAt"]
+    },
+    "PersonalAchievement": {
+      "title": "PersonalAchievement",
+      "description": "Strictly owner-only personal certificate or study milestone.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "date": { "type": "string", "maxLength": 20 },
+        "note": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "date", "note", "createdAt"]
+    },
+    "Invitation": {
+      "title": "Invitation",
+      "description": "Admin-managed invitation code for JTJ membership requests.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "note": { "type": "string", "maxLength": 200 },
+        "maxUses": { "type": "number" },
+        "usedCount": { "type": "number" },
+        "isActive": { "type": "boolean" },
+        "createdById": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["code", "note", "maxUses", "usedCount", "isActive", "createdById", "createdByName", "createdAt", "expiresAt"]
+    },
+    "ResourceItem": {
+      "title": "ResourceItem",
+      "description": "Shared MEXT and Japanese learning resource readable by approved JTJ members.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["members"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1500 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "MEXT Preparation",
+            "Mathematics",
+            "Physics",
+            "Chemistry",
+            "Japanese Language",
+            "Previous Year Questions",
+            "Documentation",
+            "General Japan Resources"
+          ]
+        },
+        "kind": { "type": "string", "enum": ["document", "link"] },
+        "externalUrl": { "type": "string", "maxLength": 600 },
+        "fileName": { "type": "string", "maxLength": 200 },
+        "fileSize": { "type": "number" },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "fileKey": { "type": "string", "maxLength": 128 },
+        "sampleContent": { "type": "string", "maxLength": 5000 },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "downloads": { "type": "number" },
+        "uploadedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "visibility",
+        "title",
+        "description",
+        "category",
+        "kind",
+        "externalUrl",
+        "fileName",
+        "fileSize",
+        "mimeType",
+        "fileKey",
+        "sampleContent",
+        "authorId",
+        "authorName",
+        "downloads",
+        "uploadedAt"
+      ]
+    },
+    "EventItem": {
+      "title": "EventItem",
+      "description": "Shared JTJ community event readable by approved members.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["members"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "jpLabel": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "description": { "type": "string", "maxLength": 2500 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "dateTime": { "type": "string", "maxLength": 40 },
+        "durationMinutes": { "type": "number" },
+        "meetLink": { "type": "string", "maxLength": 500 },
+        "capacity": { "type": "number" },
+        "registrationCount": { "type": "number" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "JTJ Meet",
+            "Japan Quiz Night",
+            "Shiritori",
+            "Nihon no Giron",
+            "Competition",
+            "MEXT Guidance",
+            "Scholar Interaction"
+          ]
+        },
+        "hostName": { "type": "string", "maxLength": 120 },
+        "recordingUrl": { "type": "string", "maxLength": 500 },
+        "createdById": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "visibility",
+        "title",
+        "jpLabel",
+        "summary",
+        "description",
+        "bannerUrl",
+        "dateTime",
+        "durationMinutes",
+        "meetLink",
+        "capacity",
+        "registrationCount",
+        "category",
+        "hostName",
+        "recordingUrl",
+        "createdById",
+        "createdAt"
+      ]
+    },
+    "EventRegistration": {
+      "title": "EventRegistration",
+      "description": "Individual member event registration keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "eventId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "maxLength": 100 },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "attended": { "type": "boolean" }
+      },
+      "required": ["eventId", "userId", "userName", "registeredAt", "attended"]
+    },
+    "AnnouncementItem": {
+      "title": "AnnouncementItem",
+      "description": "Official JTJ announcement readable by approved members.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["members"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "category": { "type": "string", "enum": ["Official", "Academic", "Events", "Scholarships", "Community"] },
+        "isPriority": { "type": "boolean" },
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "authorRole": { "type": "string", "enum": ["super_admin", "admin", "event_manager", "resource_manager", "member"] },
+        "publishedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visibility", "title", "body", "category", "isPriority", "authorId", "authorName", "authorRole", "publishedAt"]
+    },
+    "AchievementItem": {
+      "title": "AchievementItem",
+      "description": "Official community achievement readable by approved members.",
+      "type": "object",
+      "properties": {
+        "visibility": { "type": "string", "enum": ["members"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "recipientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "recipientUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["MEXT Selection", "Competition Winner", "Certificate", "Community Contribution", "JTJ Milestone"] },
+        "year": { "type": "string", "maxLength": 10 },
+        "institution": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "featured": { "type": "boolean" },
+        "recordedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["visibility", "title", "recipientName", "recipientUid", "type", "year", "institution", "description", "featured", "recordedAt"]
+    },
+    "SenseiSession": {
+      "title": "SenseiSession",
+      "description": "Strictly owner-only JTJ Sensei AI tutor session stored under users/{uid}/senseiSessions/{sessionId}.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "enum": ["conversation", "grammar", "vocabulary", "kanji", "jlpt"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "topicStudied": { "type": "string", "maxLength": 140 },
+        "jlptLevel": { "type": "string", "enum": ["Beginner", "JLPT N5", "JLPT N4", "JLPT N3", "JLPT N2", "JLPT N1", "Native"] },
+        "targetJLPTLevel": { "type": "string", "enum": ["N5", "N4", "N3", "N2", "N1"] },
+        "jlptCategory": { "type": "string", "maxLength": 40 },
+        "includeRomaji": { "type": "boolean" },
+        "includeEnglish": { "type": "boolean" },
+        "messages": { "type": "array", "description": "Up to 40 tutor/member message entries." },
+        "exercisesAttempted": { "type": "number" },
+        "correctAnswers": { "type": "number" },
+        "newVocabulary": { "type": "array", "description": "Up to 30 vocabulary terms learned in session." },
+        "grammarTopics": { "type": "array", "description": "Up to 20 grammar points covered in session." },
+        "durationMinutes": { "type": "number" },
+        "loggedToStudyLog": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "mode",
+        "title",
+        "topicStudied",
+        "jlptLevel",
+        "targetJLPTLevel",
+        "jlptCategory",
+        "includeRomaji",
+        "includeEnglish",
+        "messages",
+        "exercisesAttempted",
+        "correctAnswers",
+        "newVocabulary",
+        "grammarTopics",
+        "durationMinutes",
+        "loggedToStudyLog",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private member account profile document (PII isolated to owner and admins)."
+    },
+    "/users/{userId}/japaneseProgress/main": {
+      "schema": { "$ref": "#/entities/JapaneseProgress" },
+      "description": "Strictly owner-only Japanese learning progress tracker."
+    },
+    "/users/{userId}/studyLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StudyLog" },
+      "description": "Strictly owner-only individual Japanese study session logs."
+    },
+    "/users/{userId}/personalAchievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/PersonalAchievement" },
+      "description": "Strictly owner-only personal achievements and certificates."
+    },
+    "/users/{userId}/senseiSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/SenseiSession" },
+      "description": "Strictly owner-only private JTJ Sensei tutoring sessions and conversation history."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRoleRecord" },
+      "description": "Trusted RBAC role registry managed only by Super Admins."
+    },
+    "/directory/{userId}": {
+      "schema": { "$ref": "#/entities/DirectoryCard" },
+      "description": "Non-PII approved member directory cards readable by approved JTJ members."
+    },
+    "/invitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/Invitation" },
+      "description": "Admin-managed invitation codes."
+    },
+    "/resources/{resourceId}": {
+      "schema": { "$ref": "#/entities/ResourceItem" },
+      "description": "Shared MEXT and Japanese learning resources for approved members."
+    },
+    "/events/{eventId}": {
+      "schema": { "$ref": "#/entities/EventItem" },
+      "description": "Shared JTJ events for approved members."
+    },
+    "/events/{eventId}/registrations/{userId}": {
+      "schema": { "$ref": "#/entities/EventRegistration" },
+      "description": "Event attendance and member RSVP subcollection."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/AnnouncementItem" },
+      "description": "Official JTJ announcements for approved members."
+    },
+    "/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/AchievementItem" },
+      "description": "Official community achievements for approved members."
+    }
+  }
+}
